@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { H1 } from "@/components/common/typography";
-import { Card, CardContent } from "@/components/ui/card";
 import Assessment from "./_components/assessment";
+import Simulation from "./_components/simulation";
 import {
   getFarmersPractices,
   getWaterQualityBoundaries,
@@ -14,14 +14,6 @@ const initialValues: WaterQualityValues = {
   salinity: 0.9,
   water_level: 82,
 };
-
-function Simulation() {
-  return (
-    <Card>
-      <CardContent>Simulation</CardContent>
-    </Card>
-  );
-}
 
 export default async function WaterQualityAssessment() {
   await connection();
