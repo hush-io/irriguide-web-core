@@ -11,6 +11,10 @@ import {
 
 // The Godot Web export in `/public`, without the file extension.
 const EXECUTABLE = "/irriguide-sims";
+// How long the page has to go without scrolling before the engine starts.
+const SCROLL_QUIET_MS = 400;
+// How much of the panel has to be on screen before the engine starts.
+const START_VISIBLE_FRACTION = 0.2;
 
 export default function Simulation() {
   const readings = use(ReadingsContext);
@@ -41,7 +45,7 @@ export default function Simulation() {
     window.addEventListener("irriguide:ready", handleReady);
 
     function startGame() {
-      if (cancelled || !canvas || !window.Engine) return;
+      if (cancelled || engine || !canvas || !window.Engine) return;
 
       const current = new window.Engine({
         canvas,
@@ -62,25 +66,51 @@ export default function Simulation() {
         });
     }
 
+    // Starting the engine blocks the page for a second or two: Godot's start-up runs on the main thread
+    // and can't be split up. So the download starts right away (it doesn't block), but the engine only
+    // starts once the panel is on screen and the page has stopped scrolling, not in the middle of a scroll.
+    // The delay also means a run that is cleaned up right away never starts an engine.
+    let visible = false;
+    let quietTimeout: number | undefined;
+    function startWhenSettled() {
+      window.clearTimeout(quietTimeout);
+      if (!visible || engine || !window.Engine) return;
+      quietTimeout = window.setTimeout(startGame, SCROLL_QUIET_MS);
+    }
+    const intersectionObserver = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.intersectionRatio >= START_VISIBLE_FRACTION;
+        startWhenSettled();
+      },
+      { threshold: START_VISIBLE_FRACTION },
+    );
+    intersectionObserver.observe(canvas);
+    window.addEventListener("scroll", startWhenSettled, { passive: true });
+
+    function handleEngineScript() {
+      window.Engine?.load(EXECUTABLE);
+      startWhenSettled();
+    }
+
     // The script defines `window.Engine` once per page, so coming back to this page reuses it.
-    // Start on the next task either way, so a run that is cleaned up right away never starts an engine.
     let script: HTMLScriptElement | null = null;
-    let timeout: number | undefined;
     if (window.Engine) {
-      timeout = window.setTimeout(startGame);
+      handleEngineScript();
     } else {
       script = document.createElement("script");
       script.src = `${EXECUTABLE}.js`;
-      script.onload = startGame;
+      script.onload = handleEngineScript;
       script.onerror = () => setFailed(true);
       document.body.appendChild(script);
     }
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timeout);
+      window.clearTimeout(quietTimeout);
       engine?.requestQuit();
       resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+      window.removeEventListener("scroll", startWhenSettled);
       window.removeEventListener("irriguide:ready", handleReady);
       script?.remove();
     };

@@ -20,9 +20,11 @@ export interface GodotEngine {
 declare global {
   interface Window {
     // Defined by the Godot export script, `/irriguide-sims.js`.
-    Engine?: new (
-      config: Record<string, unknown>,
-    ) => GodotEngine;
+    Engine?: {
+      new (config: Record<string, unknown>): GodotEngine;
+      // Starts downloading the engine (`<basePath>.wasm`) without starting it.
+      load(basePath: string): Promise<unknown>;
+    };
     // Defined by the simulation once it starts, right before `irriguide:ready`.
     irriguide?: { set(values: SimulationValues): void };
   }
