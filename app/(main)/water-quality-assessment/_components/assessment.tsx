@@ -22,6 +22,7 @@ import {
   type WaterQualityValues,
 } from "../_lib/api";
 import { evaluateCondition, overallCondition } from "../_lib/conditions";
+import { ReadingsContext } from "../_lib/simulation";
 import MetricCard, { type Metric } from "./metric-card";
 import type { Condition } from "./status-pill";
 
@@ -278,7 +279,7 @@ export default function Assessment({
         ))}
       </div>
       <section className="grid gap-4 xl:grid-cols-[1.4fr_.8fr]">
-        {simulation}
+        <ReadingsContext value={values}>{simulation}</ReadingsContext>
         <RecommendedAction practice={practice} />
       </section>
     </>
